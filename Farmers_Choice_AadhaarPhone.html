@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Farmers Choice — Farmer & Trader</title>
+<style>
+  body{font-family:Arial,Helvetica,sans-serif;margin:0;background:#eef7ef;color:#073b2e}
+  .wrap{max-width:980px;margin:20px auto;padding:16px}
+  header{display:flex;align-items:center;gap:12px}
+  .logo{width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,#16a34a,#34d399);display:flex;align-items:center;justify-content:center;color:#022;font-weight:700;font-size:20px}
+  h1{margin:0;font-size:20px}
+  .card{background:#fff;border-radius:10px;padding:14px;box-shadow:0 6px 20px rgba(2,6,23,0.06);margin-top:12px}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  input,select,textarea{padding:8px;border-radius:8px;border:1px solid #d7e6da;width:100%;box-sizing:border-box}
+  button{padding:10px 14px;border-radius:10px;border:0;cursor:pointer}
+  .btn-primary{background:linear-gradient(90deg,#16a34a,#34d399);color:#022;font-weight:700}
+  .btn-ghost{background:transparent;border:1px solid #d7e6da}
+  .muted{color:#556b63;font-size:13px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:12px}
+  .crop{background:#f8fffb;padding:12px;border-radius:8px;border:1px solid #e6f6ea}
+  .list{display:flex;flex-direction:column;gap:8px}
+  footer{margin-top:12px;text-align:center;color:#5d7369;font-size:13px}
+  @media(max-width:600px){.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<style>
+body {
+  background-color: cyan !important;
+  background-image: none !important;
+  font-family: 'Poppins', sans-serif;
+}
+.home-quote {
+  position: fixed;
+  bottom: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 1.2em;
+  font-weight: 500;
+  color: rgba(255, 255, 0, 0.9);
+  text-align: center;
+}
+</style>
+
+<div class="home-quote">
+  “Support Local, Grow Global — Every purchase makes a farmer’s day brighter.”
+</div>
+<style>
+.home-quote {
+  position: fixed;
+  bottom: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 1.2em;
+  font-weight: 500;
+  color: rgba(255, 255, 0, 0.9);
+  text-align: center;
+}
+</style>
+
+
+<div class="wrap">
+  <header><div class="logo">K</div><div><h1>Farmers Choice</h1><div class="muted">Farmers ↔ Traders — Offline demo</div></div></header>
+
+  <div id="main" class="card">
+    <h2>Login</h2>
+    <div class="row" style="margin-top:10px">
+      <button id="farmerBtn" class="btn-primary">Login as Farmer</button>
+      <button id="traderBtn" class="btn-ghost">Login as Trader</button>
+      <button id="clearBtn" class="btn-ghost">Clear demo data</button>
+    </div>
+    <p class="muted" style="margin-top:12px">This single HTML file stores data locally in your browser. Open on phone or PC.</p>
+  </div>
+
+  <div id="toast" style="display:none" class="card muted"></div>
+
+  <footer>Open the file in any modern browser. This is an offline prototype.</footer>
+</div>
+
+<script>
+const KEY_CROPS='krishi:crops', KEY_USERS='krishi:users', KEY_REQ='krishi:reqs';
+if(!localStorage.getItem(KEY_CROPS)) localStorage.setItem(KEY_CROPS, JSON.stringify([]));
+if(!localStorage.getItem(KEY_USERS)) localStorage.setItem(KEY_USERS, JSON.stringify({farmer:{},trader:{}}));
+if(!localStorage.getItem(KEY_REQ)) localStorage.setItem(KEY_REQ, JSON.stringify([]));
+
+const main = document.getElementById('main');
+const toastBox = document.getElementById('toast');
+function toast(msg){ toastBox.textContent=msg; toastBox.style.display='block'; setTimeout(()=>toastBox.style.display='none',2500); }
+
+document.getElementById('clearBtn').addEventListener('click', ()=>{ if(confirm('Clear demo data?')){ localStorage.removeItem(KEY_CROPS); localStorage.removeItem(KEY_USERS); localStorage.removeItem(KEY_REQ); location.reload(); }});
+document.getElementById('farmerBtn').addEventListener('click', ()=>showSignin('farmer'));
+document.getElementById('traderBtn').addEventListener('click', ()=>showSignin('trader'));
+
+let state = {role:null,user:null};
+
+function showSignin(role){
+  state.role=role;
+  main.innerHTML = `
+    <h2>${role==='farmer'?'Farmer':'Trader'} Sign in</h2>
+    <div class="card">
+      <div><label>Name</label><input id="name"></div>
+      <div style="margin-top:8px"><label>${role==='farmer'?'Village':'Market/City'}</label><input id="loc"></div>
+      <div style="margin-top:8px"><label>Phone (optional)</label><input id="phone"></div>
+      <div style="margin-top:10px" class="row"><button id="cont" class="btn-primary">Continue</button><button id="back" class="btn-ghost">Back</button></div>
+    </div>`;
+  document.getElementById('back').addEventListener('click', ()=>location.reload());
+  document.getElementById('cont').addEventListener('click', ()=>{
+    const name=document.getElementById('name').value.trim();
+    const loc=document.getElementById('loc').value.trim();
+    const phone=document.getElementById('phone').value.trim();
+    if(!name){ toast('Enter name'); return; }
+    const users = JSON.parse(localStorage.getItem(KEY_USERS));
+    users[role][name]={name,loc,phone,created:Date.now()};
+    localStorage.setItem(KEY_USERS, JSON.stringify(users));
+    state.user=users[role][name];
+    if(role==='farmer') renderFarmer(); else renderTrader();
+  });
+}
+
+function renderFarmer(){
+  main.innerHTML = `
+    <h2>Farmer dashboard</h2>
+    <div class="card">
+      <div class="muted">Signed in as <strong>${escapeHtml(state.user.name)}</strong> — ${escapeHtml(state.user.loc||'—')}</div>
+      <hr>
+      <div><label>Crop name</label><input id="crop"></div>
+      <div style="margin-top:8px" class="row"><div style="flex:1"><label>Variety</label><input id="var"></div><div style="width:150px"><label>Quantity (kg)</label><input id="qty" type="number" min="1"></div></div>
+      <div style="margin-top:8px" class="row"><div style="flex:1"><label>Price per kg (₹)</label><input id="price" type="number" min="0"></div><div style="width:170px"><label>Available from</label><input id="date" type="date"></div></div>
+      <div style="margin-top:8px"><label>Notes</label><input id="notes"></div>
+      <div style="margin-top:10px" class="row"><button id="upl" class="btn-primary">Upload Crop</button><button id="viewMarket" class="btn-ghost">View Marketplace</button><button id="logout" class="btn-ghost">Logout</button></div>
+    </div>
+    <div class="card" style="margin-top:12px"><h3>Your listings</h3><div id="mylist" class="list"></div></div>
+    <div class="card" style="margin-top:12px"><h3>Requests from traders</h3><div id="reqs" class="list"></div></div>
+  `;
+  document.getElementById('upl').addEventListener('click', uploadCrop);
+  document.getElementById('viewMarket').addEventListener('click', ()=>renderMarket('farmer'));
+  document.getElementById('logout').addEventListener('click', ()=>location.reload());
+  refreshMyListings(); refreshIncomingReqs();
+}
+
+function uploadCrop(){
+  const crop=document.getElementById('crop').value.trim();
+  const varr=document.getElementById('var').value.trim();
+  const qty=Number(document.getElementById('qty').value);
+  const price=Number(document.getElementById('price').value);
+  const date=document.getElementById('date').value;
+  const notes=document.getElementById('notes').value.trim();
+  if(!crop||!qty||!price){ toast('Provide crop, qty and price'); return; }
+  const crops=JSON.parse(localStorage.getItem(KEY_CROPS));
+  const id='c'+Date.now()+Math.floor(Math.random()*99);
+  crops.unshift({id,crop,varr,qty,price,date,notes,farmer:state.user.name, village:state.user.loc, created:Date.now()});
+  localStorage.setItem(KEY_CROPS, JSON.stringify(crops));
+  toast('Your crop has been uploaded. You will be notified when a trader requests it.');
+  document.getElementById('crop').value='';document.getElementById('var').value='';document.getElementById('qty').value='';document.getElementById('price').value='';document.getElementById('date').value='';document.getElementById('notes').value='';
+  refreshMyListings();
+}
+
+function refreshMyListings(){
+  const list=document.getElementById('mylist'); list.innerHTML='';
+  const crops=JSON.parse(localStorage.getItem(KEY_CROPS)).filter(c=>c.farmer===state.user.name);
+  if(crops.length===0){ list.innerHTML='<div class="muted">No listings</div>'; return; }
+  crops.forEach(c=>{
+    const div=document.createElement('div'); div.className='crop';
+    div.innerHTML=`<strong>${escapeHtml(c.crop)}</strong> <div class="small">${c.qty} kg • ₹${c.price}/kg • Avail: ${c.date||'now'}</div><div class="small">Notes: ${escapeHtml(c.notes||'—')}</div><div style="margin-top:6px"><button class="btn-ghost" onclick="removeListing('${c.id}')">Remove</button></div>`;
+    list.appendChild(div);
+  });
+}
+
+function removeListing(id){
+  if(!confirm('Remove listing?')) return;
+  let crops=JSON.parse(localStorage.getItem(KEY_CROPS));
+  crops=crops.filter(x=>x.id!==id);
+  localStorage.setItem(KEY_CROPS, JSON.stringify(crops));
+  toast('Listing removed'); refreshMyListings();
+}
+
+function refreshIncomingReqs(){
+  const reqs=document.getElementById('reqs'); reqs.innerHTML='';
+  const requests=JSON.parse(localStorage.getItem(KEY_REQ)).filter(r=>r.farmer===state.user.name);
+  if(requests.length===0){ reqs.innerHTML='<div class="muted">No requests</div>'; return; }
+  requests.forEach(r=>{
+    const d=document.createElement('div'); d.className='crop';
+    d.innerHTML=`<strong>${escapeHtml(r.crop)}</strong><div class="small">Trader: ${escapeHtml(r.trader)} • Qty: ${r.qty} kg • Offer: ₹${r.offer}/kg • Status: ${r.status}</div><div style="margin-top:6px">${r.status==='pending'?'<button class="btn-primary" onclick="acceptReq(\''+r.id+'\')">Accept</button> <button class="btn-ghost" onclick="rejectReq(\''+r.id+'\')">Reject</button>':''}</div>`;
+    reqs.appendChild(d);
+  });
+}
+
+function acceptReq(id){ let reqs=JSON.parse(localStorage.getItem(KEY_REQ)); const i=reqs.findIndex(r=>r.id===id); if(i>-1){ reqs[i].status='accepted'; localStorage.setItem(KEY_REQ, JSON.stringify(reqs)); toast('Request accepted'); refreshIncomingReqs(); } }
+function rejectReq(id){ let reqs=JSON.parse(localStorage.getItem(KEY_REQ)); const i=reqs.findIndex(r=>r.id===id); if(i>-1){ reqs[i].status='rejected'; localStorage.setItem(KEY_REQ, JSON.stringify(reqs)); toast('Request rejected'); refreshIncomingReqs(); } }
+
+function renderTrader(){
+  main.innerHTML = `
+    <h2>Trader dashboard</h2>
+    <div class="card">
+      <div class="muted">Signed in as <strong>${escapeHtml(state.user.name)}</strong> — ${escapeHtml(state.user.loc||'—')}</div>
+      <hr>
+      <div style="display:flex;justify-content:space-between;align-items:center"><input id="search" placeholder="Search crop or village" style="flex:1;margin-right:8px;padding:8px;border-radius:8px;border:1px solid #d7e6da"><button id="refresh" class="btn-ghost">Refresh</button></div>
+      <div id="market" class="cards" style="margin-top:12px"></div>
+    </div>
+    <div class="card" style="margin-top:12px"><h3>Your requests</h3><div id="myreqs" class="list"></div></div>
+    <div style="margin-top:10px" class="row"><button id="logoutt" class="btn-ghost">Logout</button></div>
+  `;
+  document.getElementById('refresh').addEventListener('click', renderMarket);
+  document.getElementById('search').addEventListener('input', renderMarket);
+  document.getElementById('logoutt').addEventListener('click', ()=>location.reload());
+  renderMarket(); renderMyReqs();
+}
+
+function renderMarket(){
+  const q = document.getElementById('search')?document.getElementById('search').value.trim().toLowerCase():'';
+  const market = document.getElementById('market'); market.innerHTML='';
+  const crops = JSON.parse(localStorage.getItem(KEY_CROPS)).filter(c=>!q || c.crop.toLowerCase().includes(q) || (c.village||'').toLowerCase().includes(q) || (c.farmer||'').toLowerCase().includes(q));
+  if(crops.length===0){ market.innerHTML='<div class="muted">No listings</div>'; return; }
+  crops.forEach(c=>{
+    const div=document.createElement('div'); div.className='crop';
+    div.innerHTML=`<strong>${escapeHtml(c.crop)}</strong> <div class="small">${c.qty} kg • ₹${c.price}/kg • Farmer: ${escapeHtml(c.farmer)} (${escapeHtml(c.village||'—')})</div><div class="small">Notes: ${escapeHtml(c.notes||'—')}</div><div style="margin-top:6px"><button class="btn-primary" onclick="requestBuy('${c.id}')">Send Request</button></div>`;
+    market.appendChild(div);
+  });
+}
+
+function requestBuy(cropId){
+  const crops=JSON.parse(localStorage.getItem(KEY_CROPS)); const c=crops.find(x=>x.id===cropId); if(!c){ toast('Listing not found'); return; }
+  const qty = prompt('Enter quantity to request (kg):', Math.min(50,c.qty)); if(qty===null) return; const qn=Number(qty); if(!qn || qn<=0 || qn>c.qty){ alert('Invalid qty'); return; }
+  const offer = prompt('Enter offer price per kg (₹):', c.price); if(offer===null) return; const ofn=Number(offer); if(!ofn || ofn<=0){ alert('Invalid offer'); return; }
+  const reqs = JSON.parse(localStorage.getItem(KEY_REQ));
+  const id='r'+Date.now()+Math.floor(Math.random()*99);
+  reqs.unshift({id,cropId, crop:c.crop, qty:qn, offer:ofn, trader:state.user.name, farmer:c.farmer, status:'pending', created:Date.now()});
+  localStorage.setItem(KEY_REQ, JSON.stringify(reqs));
+  toast('Request sent to farmer');
+  renderMyReqs();
+}
+
+function renderMyReqs(){
+  const list=document.getElementById('myreqs'); list.innerHTML='';
+  const reqs=JSON.parse(localStorage.getItem(KEY_REQ)).filter(r=>r.trader===state.user.name);
+  if(reqs.length===0){ list.innerHTML='<div class="muted">No requests</div>'; return; }
+  reqs.forEach(r=>{ const d=document.createElement('div'); d.className='crop'; d.innerHTML=`<strong>${escapeHtml(r.crop)}</strong><div class="small">Farmer: ${escapeHtml(r.farmer)} • Qty: ${r.qty}kg • Offer: ₹${r.offer}/kg • Status: ${r.status}</div><div style="margin-top:6px">${r.status==='pending'?'<button class="btn-ghost" onclick="cancelReq(\''+r.id+'\')">Cancel</button>':''}</div>`; list.appendChild(d); });
+}
+
+function cancelReq(id){ if(!confirm('Cancel request?')) return; let reqs=JSON.parse(localStorage.getItem(KEY_REQ)); reqs=reqs.map(r=>r.id===id?{...r,status:'cancelled'}:r); localStorage.setItem(KEY_REQ, JSON.stringify(reqs)); toast('Request cancelled'); renderMyReqs(); }
+
+// small helpers
+function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c])); }
+function escape(s){ return escapeHtml(s); }
+
+// expose some functions for buttons created dynamically
+window.removeListing = removeListing;
+window.acceptReq = acceptReq;
+window.rejectReq = rejectReq;
+window.requestBuy = requestBuy;
+window.cancelReq = cancelReq;
+
+</script>
+
+<!-- DEMO TRADE ACCEPTED AND PAYMENT SYSTEM -->
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  // When farmer accepts trade
+  document.querySelectorAll('.accept-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const card = e.target.closest('.trade-card');
+      if (!card) return;
+      let accepted = card.querySelector('.accepted-label');
+      if (!accepted) {
+        accepted = document.createElement('div');
+        accepted.className = 'accepted-label';
+        accepted.innerHTML = '<b>Accepted</b>';
+        card.appendChild(accepted);
+      }
+      // Add pay button only visible to trader side
+      let payBtn = card.querySelector('.pay-btn');
+      if (!payBtn) {
+        payBtn = document.createElement('button');
+        payBtn.className = 'pay-btn';
+        payBtn.innerText = 'Pay Now (Demo)';
+        payBtn.style = 'margin-top:8px;padding:8px 14px;border:none;border-radius:8px;background:#007bff;color:white;font-weight:600;cursor:pointer;';
+        card.appendChild(payBtn);
+        payBtn.addEventListener('click', () => openPayment(card));
+      }
+    });
+  });
+
+  function openPayment(card) {
+    const price = parseFloat(card.querySelector('.price-per-kg')?.textContent || '0');
+    const qty = parseFloat(card.querySelector('.quantity-kg')?.textContent || '0');
+    const total = price * qty;
+    const modal = document.createElement('div');
+    modal.style = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:9999;';
+    modal.innerHTML = `
+      <div style="background:white;padding:20px;border-radius:10px;max-width:400px;width:90%;box-shadow:0 5px 20px rgba(0,0,0,0.3);text-align:center;">
+        <h3>Demo Payment</h3>
+        <p>Choose Payment Method:</p>
+        <select id="method" style="padding:8px;width:80%;border-radius:6px;border:1px solid #ccc;">
+          <option>Google Pay</option>
+          <option>PayPal</option>
+          <option>UPI</option>
+        </select>
+        <p style="margin-top:10px;">Total Amount: <b>₹${total.toFixed(2)}</b></p>
+        <button id="confirm" style="margin-top:10px;background:#16a34a;color:white;border:none;border-radius:8px;padding:10px 18px;font-weight:600;cursor:pointer;">Confirm Payment</button>
+        <button id="close" style="margin-top:10px;background:#ef4444;color:white;border:none;border-radius:8px;padding:10px 18px;font-weight:600;cursor:pointer;">Cancel</button>
+      </div>`;
+    document.body.appendChild(modal);
+    modal.querySelector('#close').onclick = () => modal.remove();
+    modal.querySelector('#confirm').onclick = () => {
+      modal.querySelector('div').innerHTML = `<h3 style='color:#16a34a;'>Payment Successful (Demo)</h3><p>Paid ₹${total.toFixed(2)} via ${modal.querySelector('#method').value}</p>`;
+      setTimeout(()=>modal.remove(),2000);
+    };
+  }
+});
+</script>
+<style>
+.accepted-label { color:green; margin-top:5px; font-weight:bold; }
+</style>
+<!-- END DEMO PAYMENT SYSTEM -->
+
+
+
+
+<!-- DEMO PAYMENT SCRIPT -->
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+  document.querySelectorAll('.accept-btn').forEach(btn=>{
+    btn.addEventListener('click',e=>{
+      const card=e.target.closest('.trade-card');
+      if(!card)return;
+      let accepted=card.querySelector('.accepted-label');
+      if(!accepted){
+        accepted=document.createElement('div');
+        accepted.className='accepted-label';
+        accepted.innerHTML='<b>Accepted</b>';
+        card.appendChild(accepted);
+      }
+      let payBtn=card.querySelector('.pay-btn');
+      if(!payBtn){
+        payBtn=document.createElement('button');
+        payBtn.className='pay-btn';
+        payBtn.innerText='Pay Now (Demo)';
+        payBtn.style='margin-top:8px;padding:8px 14px;border:none;border-radius:8px;background:#007bff;color:white;font-weight:600;cursor:pointer;';
+        card.appendChild(payBtn);
+        payBtn.addEventListener('click',()=>openPay(card));
+      }
+    });
+  });
+  function openPay(card){
+    const price=parseFloat(card.querySelector('.price-per-kg')?.textContent||'0');
+    const qty=parseFloat(card.querySelector('.quantity-kg')?.textContent||'0');
+    const total=price*qty;
+    const modal=document.createElement('div');
+    modal.style='position:fixed;inset:0;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:9999;';
+    modal.innerHTML=`<div style="background:white;padding:20px;border-radius:10px;max-width:400px;width:90%;box-shadow:0 5px 20px rgba(0,0,0,0.3);text-align:center;">
+      <h3>Demo Payment</h3>
+      <p>Choose Payment Method:</p>
+      <select id="method" style="padding:8px;width:80%;border-radius:6px;border:1px solid #ccc;">
+        <option>Google Pay</option>
+        <option>PayPal</option>
+        <option>UPI</option>
+      </select>
+      <p style="margin-top:10px;">Total Amount: <b>₹${total.toFixed(2)}</b></p>
+      <button id="confirm" style="margin-top:10px;background:#16a34a;color:white;border:none;border-radius:8px;padding:10px 18px;font-weight:600;cursor:pointer;">Confirm Payment</button>
+      <button id="close" style="margin-top:10px;background:#ef4444;color:white;border:none;border-radius:8px;padding:10px 18px;font-weight:600;cursor:pointer;">Cancel</button>
+    </div>`;
+    document.body.appendChild(modal);
+    modal.querySelector('#close').onclick=()=>modal.remove();
+    modal.querySelector('#confirm').onclick=()=>{
+      modal.querySelector('div').innerHTML=`<h3 style='color:#16a34a;'>Payment Successful (Demo)</h3><p>Paid ₹${total.toFixed(2)} via ${modal.querySelector('#method').value}</p>`;
+      setTimeout(()=>modal.remove(),2000);
+    };
+  }
+});
+</script>
+<style>.accepted-label{color:green;margin-top:5px;font-weight:bold;}</style>
+<!-- END DEMO PAYMENT SCRIPT -->
+
+
+<!-- PRIVATE CHAT SYSTEM WITH LOGIN NUMBER VALIDATION -->
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  // Enforce numeric-only phone inputs
+  document.querySelectorAll('input[type="tel"], input[name*="phone"], input[name*="number"]').forEach(inp => {
+    inp.setAttribute('pattern', '[0-9]*');
+    inp.setAttribute('inputmode', 'numeric');
+    inp.addEventListener('keypress', e => {
+      if (!/[0-9]/.test(e.key)) e.preventDefault();
+    });
+  });
+
+  // Simulated login to store user phone
+  const loginBtns = document.querySelectorAll('.login-btn, button[type="submit"]');
+  loginBtns.forEach(btn => {
+    btn.addEventListener('click', e => {
+      const phoneInput = document.querySelector('input[type="tel"], input[name*="phone"], input[name*="number"]');
+      if (phoneInput && phoneInput.value.trim() !== '') {
+        localStorage.setItem('farmers_choice_user', phoneInput.value.trim());
+      }
+    });
+  });
+
+  // Chat setup only after login
+  const userPhone = localStorage.getItem('farmers_choice_user');
+  if (userPhone) {
+    const chatSection = document.createElement('div');
+    chatSection.id = 'private-chat';
+    chatSection.innerHTML = `
+      <div style="background:#075E54;color:white;padding:10px;font-size:1.2em;font-weight:600;">Private Chat</div>
+      <div id="chat-box" style="height:300px;overflow-y:auto;padding:10px;background:#e5ddd5;display:flex;flex-direction:column;gap:8px;"></div>
+      <div style="display:flex;background:#f0f0f0;padding:6px 10px;">
+        <input id="chat-input" type="text" placeholder="Type a message" style="flex:1;border:none;border-radius:20px;padding:10px 15px;outline:none;">
+        <button id="send-btn" style="margin-left:8px;background:#128C7E;color:white;border:none;border-radius:50%;width:44px;height:44px;font-weight:bold;cursor:pointer;">➤</button>
+      </div>
+    `;
+    const target = document.querySelector('.dashboard, #dashboard, main, body');
+    if (target) target.appendChild(chatSection);
+
+    const chatKey = 'farmers_choice_chat_' + userPhone;
+    const chatBox = document.getElementById('chat-box');
+    const chatInput = document.getElementById('chat-input');
+    const sendBtn = document.getElementById('send-btn');
+    const messages = JSON.parse(localStorage.getItem(chatKey) || '[]');
+
+    function render(msg) {
+      const el = document.createElement('div');
+      el.textContent = msg.text;
+      el.style = `align-self:${msg.user==='me'?'flex-end':'flex-start'};background:${msg.user==='me'?'#DCF8C6':'white'};padding:8px 12px;border-radius:8px;max-width:70%;box-shadow:0 1px 2px rgba(0,0,0,0.15);`;
+      chatBox.appendChild(el);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    messages.forEach(render);
+
+    sendBtn.onclick = () => {
+      const text = chatInput.value.trim();
+      if (!text) return;
+      const msg = { user: 'me', text, time: Date.now() };
+      messages.push(msg);
+      localStorage.setItem(chatKey, JSON.stringify(messages));
+      render(msg);
+      chatInput.value = '';
+    };
+  }
+});
+</script>
+<!-- END PRIVATE CHAT SYSTEM -->
+
+
+<!-- PRIVATE CHAT WITH REQUIRED PHONE NUMBER -->
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  // Allow only numeric input and make phone required
+  document.querySelectorAll('input[type="tel"], input[name*="phone"], input[name*="number"]').forEach(inp => {
+    inp.setAttribute('pattern', '[0-9]*');
+    inp.setAttribute('inputmode', 'numeric');
+    inp.setAttribute('required', 'true');
+    inp.addEventListener('keypress', e => {
+      if (!/[0-9]/.test(e.key)) e.preventDefault();
+    });
+  });
+
+  // Store user phone on login and make it mandatory
+  const loginBtns = document.querySelectorAll('.login-btn, button[type="submit"]');
+  loginBtns.forEach(btn => {
+    btn.addEventListener('click', e => {
+      const phoneInput = document.querySelector('input[type="tel"], input[name*="phone"], input[name*="number"]');
+      if (phoneInput && phoneInput.value.trim() !== '') {
+        localStorage.setItem('farmers_choice_user', phoneInput.value.trim());
+      } else {
+        alert('Phone number is required to continue!');
+        e.preventDefault();
+        return false;
+      }
+    });
+  });
+
+  // Display chat after login
+  const userPhone = localStorage.getItem('farmers_choice_user');
+  if (userPhone) {
+    const chatSection = document.createElement('div');
+    chatSection.id = 'private-chat';
+    chatSection.innerHTML = `
+      <div style="background:#075E54;color:white;padding:10px;font-size:1.2em;font-weight:600;">Private Chat - Your Number: ${userPhone}</div>
+      <div id="chat-box" style="height:300px;overflow-y:auto;padding:10px;background:#e5ddd5;display:flex;flex-direction:column;gap:8px;"></div>
+      <div style="display:flex;background:#f0f0f0;padding:6px 10px;">
+        <input id="chat-input" type="text" placeholder="Type a message" style="flex:1;border:none;border-radius:20px;padding:10px 15px;outline:none;">
+        <button id="send-btn" style="margin-left:8px;background:#128C7E;color:white;border:none;border-radius:50%;width:44px;height:44px;font-weight:bold;cursor:pointer;">➤</button>
+      </div>
+    `;
+    const target = document.querySelector('.dashboard, #dashboard, main, body');
+    if (target) target.appendChild(chatSection);
+
+    const chatKey = 'farmers_choice_chat_' + userPhone;
+    const chatBox = document.getElementById('chat-box');
+    const chatInput = document.getElementById('chat-input');
+    const sendBtn = document.getElementById('send-btn');
+    const messages = JSON.parse(localStorage.getItem(chatKey) || '[]');
+
+    function render(msg) {
+      const el = document.createElement('div');
+      el.innerHTML = `<b>${msg.user}</b>: ${msg.text}`;
+      el.style = \`align-self:\${msg.user===userPhone?'flex-end':'flex-start'};background:\${msg.user===userPhone?'#DCF8C6':'white'};padding:8px 12px;border-radius:8px;max-width:70%;box-shadow:0 1px 2px rgba(0,0,0,0.15);\`;
+      chatBox.appendChild(el);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    messages.forEach(render);
+
+    sendBtn.onclick = () => {
+      const text = chatInput.value.trim();
+      if (!text) return;
+      const msg = { user: userPhone, text, time: Date.now() };
+      messages.push(msg);
+      localStorage.setItem(chatKey, JSON.stringify(messages));
+      render(msg);
+      chatInput.value = '';
+    };
+  }
+});
+</script>
+<!-- END PRIVATE CHAT WITH REQUIRED PHONE NUMBER -->
+
+
+<!-- PRIVATE CHAT WITH AADHAAR/PHONE VALIDATION -->
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  // Allow only numeric input and make phone required
+  document.querySelectorAll('input[type="tel"], input[name*="phone"], input[name*="number"]').forEach(inp => {
+    inp.setAttribute('pattern', '[0-9]*');
+    inp.setAttribute('inputmode', 'numeric');
+  });
+
+  // Create Aadhaar input if not present
+  let existingAadhaar = document.querySelector('input[name*="aadhaar"], input[name*="aadhar"]');
+  if (!existingAadhaar) {
+    const phoneField = document.querySelector('input[type="tel"], input[name*="phone"], input[name*="number"]');
+    if (phoneField) {
+      const aadhaarInput = document.createElement('input');
+      aadhaarInput.type = 'text';
+      aadhaarInput.placeholder = 'Enter Aadhaar Number (12 digits)';
+      aadhaarInput.name = 'aadhaar';
+      aadhaarInput.maxLength = 12;
+      aadhaarInput.pattern = '[0-9]{12}';
+      aadhaarInput.style = 'display:block;margin-top:10px;padding:10px;border-radius:8px;border:1px solid #ccc;';
+      phoneField.parentNode.insertBefore(aadhaarInput, phoneField.nextSibling);
+    }
+  }
+
+  // Require Aadhaar or Phone for login
+  const loginBtns = document.querySelectorAll('.login-btn, button[type="submit"]');
+  loginBtns.forEach(btn => {
+    btn.addEventListener('click', e => {
+      const phoneInput = document.querySelector('input[type="tel"], input[name*="phone"], input[name*="number"]');
+      const aadhaarInput = document.querySelector('input[name*="aadhaar"], input[name*="aadhar"]');
+      const phone = phoneInput ? phoneInput.value.trim() : '';
+      const aadhaar = aadhaarInput ? aadhaarInput.value.trim() : '';
+      if (!phone && !aadhaar) {
+        alert('Please enter either Phone Number or Aadhaar Number to log in.');
+        e.preventDefault();
+        return false;
+      }
+      const userID = phone || aadhaar;
+      localStorage.setItem('farmers_choice_user', userID);
+    });
+  });
+
+  // Private chat setup
+  const userID = localStorage.getItem('farmers_choice_user');
+  if (userID) {
+    const chatSection = document.createElement('div');
+    chatSection.id = 'private-chat';
+    chatSection.innerHTML = `
+      <div style="background:#075E54;color:white;padding:10px;font-size:1.2em;font-weight:600;">Private Chat - Your ID: ${userID}</div>
+      <div id="chat-box" style="height:300px;overflow-y:auto;padding:10px;background:#e5ddd5;display:flex;flex-direction:column;gap:8px;"></div>
+      <div style="display:flex;background:#f0f0f0;padding:6px 10px;">
+        <input id="chat-input" type="text" placeholder="Type a message" style="flex:1;border:none;border-radius:20px;padding:10px 15px;outline:none;">
+        <button id="send-btn" style="margin-left:8px;background:#128C7E;color:white;border:none;border-radius:50%;width:44px;height:44px;font-weight:bold;cursor:pointer;">➤</button>
+      </div>
+    `;
+    const target = document.querySelector('.dashboard, #dashboard, main, body');
+    if (target) target.appendChild(chatSection);
+
+    const chatKey = 'farmers_choice_chat_' + userID;
+    const chatBox = document.getElementById('chat-box');
+    const chatInput = document.getElementById('chat-input');
+    const sendBtn = document.getElementById('send-btn');
+    const messages = JSON.parse(localStorage.getItem(chatKey) || '[]');
+
+    function render(msg) {
+      const el = document.createElement('div');
+      el.innerHTML = `<b>${msg.user}</b>: ${msg.text}`;
+      el.style = \`align-self:\${msg.user===userID?'flex-end':'flex-start'};background:\${msg.user===userID?'#DCF8C6':'white'};padding:8px 12px;border-radius:8px;max-width:70%;box-shadow:0 1px 2px rgba(0,0,0,0.15);\`;
+      chatBox.appendChild(el);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    messages.forEach(render);
+
+    sendBtn.onclick = () => {
+      const text = chatInput.value.trim();
+      if (!text) return;
+      const msg = { user: userID, text, time: Date.now() };
+      messages.push(msg);
+      localStorage.setItem(chatKey, JSON.stringify(messages));
+      render(msg);
+      chatInput.value = '';
+    };
+  }
+});
+</script>
+<!-- END PRIVATE CHAT WITH AADHAAR/PHONE VALIDATION -->
+
+</body>
+</html>
